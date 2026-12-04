@@ -60,7 +60,6 @@ npm run dev                 # http://localhost:5173
 |---|---|
 | `http://localhost:5173` | Chat UI (SvelteKit) |
 | `http://localhost:5173/tests` | Visual test runner |
-| `http://localhost:8000/admin` | Admin panel (FastAPI legacy) |
 
 ---
 

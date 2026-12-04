@@ -10,7 +10,6 @@ An AI-powered Q&A assistant for Schengen visa applications. Answers are sourced 
 
 - **AI Q&A** — Ask anything about Schengen visas; answers drawn from official EU sources and uploaded PDFs
 - **Multilingual** — Full UI + AI responses in English, Español, Français, and हिन्दी
-- **Admin panel** — Upload/delete PDF documents to extend the knowledge base
 - **Test runner** — 15 Q&A test cases with live SSE streaming, language tabs, stats, and stop support
 - **Vercel-ready** — SvelteKit frontend deploys to Vercel with one click; FastAPI backend runs anywhere
 

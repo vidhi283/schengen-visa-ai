@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment — never commit secrets
+.env
+!.env.example
+
+# Uploaded PDFs (runtime data, not source)
+data/uploads/
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# SvelteKit / Node
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/dist/
+frontend/.env
+!frontend/.env.example
+
+# Editor
+.vscode/
+.idea/
+*.swp

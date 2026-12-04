@@ -1,0 +1,49 @@
+{
+  "version": "1.1",
+  "pass_threshold": 85,
+  "pages": {
+    "chat": {
+      "url": "http://localhost:5173",
+      "criteria": [
+        { "id": "sidebar_color",    "points": 8,  "description": "Sidebar background is EU navy (#003F8A)" },
+        { "id": "logo",             "points": 6,  "description": "VisaAI logo with gold star (★) in top-left of sidebar" },
+        { "id": "topic_chips",      "points": 10, "description": "All 7 topic chips visible in sidebar" },
+        { "id": "knowledge_base",   "points": 4,  "description": "'KNOWLEDGE BASE' section label in sidebar" },
+        { "id": "admin_link",       "points": 4,  "description": "'Admin Console →' gold link at bottom of sidebar" },
+        { "id": "header",           "points": 6,  "description": "Header: 'Schengen Visa Q&A' title + EU docs subtitle" },
+        { "id": "ai_active",        "points": 4,  "description": "Green 'AI Active' dot indicator in header" },
+        { "id": "welcome_state",    "points": 8,  "description": "Passport emoji + heading + subtext centered in chat area" },
+        { "id": "suggestion_chips", "points": 8,  "description": "3 suggestion chips above input bar" },
+        { "id": "input_bar",        "points": 10, "description": "Textarea + send button (➤), not overlapping, at page bottom" },
+        { "id": "disclaimer",       "points": 4,  "description": "Disclaimer text visible below input bar" }
+      ],
+      "total_points": 72
+    },
+    "admin_login": {
+      "url": "http://localhost:5173/admin",
+      "note": "Grade this state only when NOT authenticated (clear visa_admin_token cookie first)",
+      "criteria": [
+        { "id": "header_navy",      "points": 4,  "description": "Top bar is EU navy with 'Admin Console' title" },
+        { "id": "back_link",        "points": 2,  "description": "'← Chat' gold link in top bar" },
+        { "id": "login_card",       "points": 6,  "description": "Card centered: passport emoji + 'Admin Sign-in' heading + subtext" },
+        { "id": "password_input",   "points": 4,  "description": "Password input field visible and styled" },
+        { "id": "sign_in_button",   "points": 4,  "description": "Full-width blue 'Sign in' button" }
+      ],
+      "total_points": 20
+    },
+    "admin_console": {
+      "url": "http://localhost:5173/admin",
+      "note": "Grade this state when authenticated",
+      "criteria": [
+        { "id": "header_navy",      "points": 4,  "description": "Top bar is EU navy with 'Admin Console' title" },
+        { "id": "back_link",        "points": 2,  "description": "'← Chat' gold link in top bar" },
+        { "id": "logout_btn",       "points": 2,  "description": "'Log out' button in top-right of header" },
+        { "id": "upload_card",      "points": 5,  "description": "Upload Document card with dashed dropzone" },
+        { "id": "documents_card",   "points": 5,  "description": "Documents card shows count badge and empty state message" }
+      ],
+      "total_points": 18
+    }
+  },
+  "grand_total": 100,
+  "note": "admin_login (20pt) + admin_console (18pt) = 38pt admin; use whichever state is visible. Points are scaled to 100 total."
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schengen Visa Q&amp;A &#8212; SchengenAI</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="chat-layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" aria-label="Navigation sidebar">
+
+    <div class="sidebar-logo">
+      <a href="/chat" aria-label="SchengenAI home">
+        <div class="sidebar-logo-circle" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 20 20">
+            <circle cx="10" cy="2.8" r="1.2" fill="#FFB800"/>
+            <circle cx="14.5" cy="5.5" r="1.2" fill="#FFB800"/>
+            <circle cx="16.3" cy="10" r="1.2" fill="#FFB800"/>
+            <circle cx="14.2" cy="14.6" r="1.2" fill="#FFB800"/>
+            <circle cx="10" cy="17.2" r="1.2" fill="#FFB800"/>
+            <circle cx="5.8" cy="14.6" r="1.2" fill="#FFB800"/>
+            <circle cx="3.7" cy="10" r="1.2" fill="#FFB800"/>
+            <circle cx="5.5" cy="5.5" r="1.2" fill="#FFB800"/>
+          </svg>
+        </div>
+        <span class="sidebar-brand">Schengen<em>AI</em></span>
+      </a>
+    </div>
+
+    <div class="new-chat-wrap">
+      <button class="new-chat-btn" onclick="clearChat()" aria-label="Start new conversation">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+        New Question
+      </button>
+    </div>
+
+    <div class="topics-wrap">
+      <div class="sidebar-label">Quick Topics</div>
+      <div id="topics"></div>
+    </div>
+
+    <div class="docs-section">
+      <div class="sidebar-label">Knowledge Base</div>
+      <div id="doc-list"></div>
+      <div id="doc-empty" style="font-size:12px;color:#94A3B8;text-align:center;padding:8px 0;display:none">No documents loaded yet</div>
+    </div>
+  </aside>
+
+  <!-- Main chat -->
+  <main class="chat-main" aria-label="Chat conversation">
+
+    <header class="chat-header">
+      <div>
+        <h1>Schengen Visa Q&amp;A</h1>
+        <p>Answers from official EU documentation</p>
+      </div>
+      <div class="ai-badge">
+        <div class="status-dot" aria-hidden="true"></div>
+        <span>AI Active</span>
+      </div>
+    </header>
+
+    <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Conversation"></div>
+
+    <div class="input-area">
+      <div class="suggestions" id="suggestions"></div>
+      <div class="input-row">
+        <div class="input-wrap">
+          <input type="text" id="question-input" placeholder="Ask about Schengen visa requirements, fees, documents..." aria-label="Type your question">
+        </div>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()" aria-label="Send message">
+          <svg width="17" height="17" viewBox="0 0 17 17" fill="none" aria-hidden="true"><path d="M2.5 8.5l12-6-5 6 5 6-12-6z" fill="white"/></svg>
+        </button>
+      </div>
+      <p class="disclaimer">AI-generated guidance only. Verify all requirements with the official embassy before applying.</p>
+    </div>
+
+  </main>
+</div>
+
+<!-- Floating Test Runner FAB -->
+<div style="position:fixed;bottom:120px;right:28px;z-index:9999;display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+  <div id="fab-chip" style="background:#0D1B2A;color:white;font-size:12px;font-weight:600;padding:6px 12px;border-radius:20px;white-space:nowrap;display:none;align-items:center;gap:6px;">
+    <span style="width:7px;height:7px;border-radius:50%;background:#10B981;display:inline-block;"></span>
+    <span id="chip-text"></span>
+  </div>
+  <a href="/tests" aria-label="Open test runner"
+     style="width:52px;height:52px;border-radius:50%;background:#003F8A;color:white;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,63,138,.4);text-decoration:none;flex-shrink:0;"
+     onmouseover="this.style.background='#0056B3';this.style.boxShadow='0 4px 20px rgba(0,63,138,.5),0 0 0 3px #FFB800';document.getElementById('fab-chip').style.display='flex';"
+     onmouseout="this.style.background='#003F8A';this.style.boxShadow='0 4px 16px rgba(0,63,138,.4)';document.getElementById('fab-chip').style.display='none';">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path d="M5 11l4 4L17 7" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="11" cy="11" r="9" stroke="white" stroke-width="1.5"/>
+    </svg>
+  </a>
+</div>
+
+<script src="/static/app.js"></script>
+<script>
+(async () => {
+  try {
+    const res  = await fetch('/api/tests/cases');
+    const data = await res.json();
+    const count = Array.isArray(data) ? data.length : 0;
+    document.getElementById('chip-text').textContent = count + ' test cases';
+  } catch { /* server unreachable — chip stays hidden */ }
+})();
+</script>
+</body>
+</html>

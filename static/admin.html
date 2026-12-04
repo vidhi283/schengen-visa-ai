@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — SchengenAI</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { background: var(--bg-chat); display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+
+  /* Login card */
+  .login-card { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 44px 48px; width: 100%; max-width: 400px; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  .login-logo { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 28px; }
+  .login-logo-circle { width: 40px; height: 40px; background: var(--blue-900); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .login-brand { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 20px; color: var(--blue-900); }
+  .login-brand em { font-style: normal; color: var(--gold); }
+  .login-title { font-weight: 700; font-size: 22px; text-align: center; margin: 0 0 6px; }
+  .login-sub { color: var(--muted); font-size: 14px; text-align: center; margin: 0 0 28px; }
+  .field-label { font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 6px; }
+  .field-input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; font-size: 14px; color: var(--text); font-family: inherit; outline: none; box-sizing: border-box; }
+  .field-input:focus { border-color: var(--blue-700); box-shadow: 0 0 0 3px rgba(0,86,179,.08); }
+  .login-btn { width: 100%; background: var(--blue-900); color: white; border: none; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; margin-top: 20px; }
+  .login-btn:hover { background: var(--blue-700); }
+  .login-err { color: #EF4444; font-size: 13px; text-align: center; margin-top: 12px; min-height: 18px; }
+
+  /* Admin panel */
+  .admin-wrap { display: none; width: 100%; max-width: 740px; padding: 32px 16px; box-sizing: border-box; }
+  .admin-header { background: white; border: 1px solid var(--border); border-radius: 14px; padding: 20px 28px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .admin-header-left { display: flex; align-items: center; gap: 12px; }
+  .admin-title { font-weight: 700; font-size: 18px; }
+  .admin-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .logout-btn { background: #FEF2F2; border: 1px solid #FECACA; color: #EF4444; padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .logout-btn:hover { background: #FEE2E2; }
+
+  .panel { background: white; border: 1px solid var(--border); border-radius: 14px; padding: 28px; margin-bottom: 20px; }
+  .panel-title { font-weight: 700; font-size: 16px; margin: 0 0 18px; display: flex; align-items: center; gap: 8px; }
+  .panel-title svg { flex-shrink: 0; }
+
+  .admin-upload-zone { background: #F8FAFC; border: 2px dashed #CBD5E1; border-radius: 10px; padding: 36px 24px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; }
+  .admin-upload-zone:hover, .admin-upload-zone.drag-over { border-color: var(--blue-700); background: var(--blue-100); }
+  .admin-upload-zone p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+  .admin-upload-zone strong { display: block; font-size: 15px; margin-top: 10px; }
+  .upload-pick-btn { display: inline-block; margin-top: 14px; background: var(--blue-900); color: white; padding: 9px 22px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .upload-pick-btn:hover { background: var(--blue-700); }
+  #admin-status { font-size: 13px; text-align: center; margin-top: 12px; min-height: 18px; color: var(--muted); }
+
+  .doc-table { width: 100%; border-collapse: collapse; }
+  .doc-table th { text-align: left; font-size: 12px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .7px; padding: 0 0 10px; border-bottom: 1px solid var(--border); }
+  .doc-table td { padding: 13px 0; border-bottom: 1px solid #F1F5F9; vertical-align: middle; font-size: 14px; }
+  .doc-table tr:last-child td { border-bottom: none; }
+  .doc-badge { background: var(--blue-100); color: var(--blue-700); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+  .del-btn { background: none; border: 1px solid #FECACA; color: #EF4444; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .del-btn:hover { background: #FEF2F2; }
+  .empty-docs { color: var(--muted); font-size: 14px; text-align: center; padding: 20px 0; }
+</style>
+</head>
+<body>
+
+<!-- Login form -->
+<div class="login-card" id="login-card">
+  <div class="login-logo">
+    <div class="login-logo-circle" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 22 22">
+        <circle cx="11" cy="3" r="1.4" fill="#FFB800"/>
+        <circle cx="16.4" cy="6.1" r="1.4" fill="#FFB800"/>
+        <circle cx="18.3" cy="12" r="1.4" fill="#FFB800"/>
+        <circle cx="15.8" cy="17.5" r="1.4" fill="#FFB800"/>
+        <circle cx="11" cy="19.5" r="1.4" fill="#FFB800"/>
+        <circle cx="6.2" cy="17.5" r="1.4" fill="#FFB800"/>
+        <circle cx="3.7" cy="12" r="1.4" fill="#FFB800"/>
+        <circle cx="5.6" cy="6.1" r="1.4" fill="#FFB800"/>
+      </svg>
+    </div>
+    <span class="login-brand">Schengen<em>AI</em></span>
+  </div>
+  <h1 class="login-title">Admin Login</h1>
+  <p class="login-sub">Enter your admin password to manage documents</p>
+  <label class="field-label" for="pw-input">Password</label>
+  <input class="field-input" type="password" id="pw-input" placeholder="Enter admin password" autocomplete="current-password">
+  <button class="login-btn" onclick="doLogin()">Sign In</button>
+  <div class="login-err" id="login-err"></div>
+</div>
+
+<!-- Admin panel (shown after login) -->
+<div class="admin-wrap" id="admin-wrap">
+
+  <div class="admin-header">
+    <div class="admin-header-left">
+      <div class="login-logo-circle" style="width:36px;height:36px" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 20 20">
+          <circle cx="10" cy="2.8" r="1.2" fill="#FFB800"/>
+          <circle cx="14.5" cy="5.5" r="1.2" fill="#FFB800"/>
+          <circle cx="16.3" cy="10" r="1.2" fill="#FFB800"/>
+          <circle cx="14.2" cy="14.6" r="1.2" fill="#FFB800"/>
+          <circle cx="10" cy="17.2" r="1.2" fill="#FFB800"/>
+          <circle cx="5.8" cy="14.6" r="1.2" fill="#FFB800"/>
+          <circle cx="3.7" cy="10" r="1.2" fill="#FFB800"/>
+          <circle cx="5.5" cy="5.5" r="1.2" fill="#FFB800"/>
+        </svg>
+      </div>
+      <div>
+        <div class="admin-title">SchengenAI Admin</div>
+        <div class="admin-sub">Manage knowledge base documents</div>
+      </div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+
+  <!-- Upload panel -->
+  <div class="panel">
+    <div class="panel-title">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2v10M5 6l4-4 4 4" stroke="#0056B3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 15h12" stroke="#0056B3" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Upload Document
+    </div>
+    <div class="admin-upload-zone" id="admin-zone">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 6h13l5 5v17H8V6z" stroke="#CBD5E1" stroke-width="1.5"/><path d="M21 6v5h5" stroke="#CBD5E1" stroke-width="1.5"/><path d="M16 14v8M13 17l3-3 3 3" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <strong>Drop PDF files here</strong>
+      <p>Embassy requirements, checklists, visa guides — any PDF to add to the knowledge base</p>
+      <label class="upload-pick-btn">
+        Choose Files
+        <input type="file" id="admin-file-input" accept=".pdf" multiple style="display:none">
+      </label>
+    </div>
+    <div id="admin-status"></div>
+  </div>
+
+  <!-- Documents table -->
+  <div class="panel">
+    <div class="panel-title">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 2h7l3 3v11H4V2z" stroke="#0056B3" stroke-width="1.5"/><path d="M11 2v3h3" stroke="#0056B3" stroke-width="1.5"/><path d="M6 9h6M6 12h4" stroke="#0056B3" stroke-width="1.3" stroke-linecap="round"/></svg>
+      Indexed Documents
+    </div>
+    <div id="admin-doc-list"></div>
+  </div>
+
+</div>
+
+<!-- Floating Test Runner FAB -->
+<div class="fab-wrap">
+  <div class="fab-chip" id="fab-chip">
+    <span class="chip-dot green"></span>
+    <span id="chip-text">Loading…</span>
+  </div>
+  <a class="fab" href="/tests" aria-label="Open test runner">
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path d="M5 11l4 4L17 7" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="11" cy="11" r="9" stroke="white" stroke-width="1.5"/>
+    </svg>
+  </a>
+</div>
+
+<script>
+(async () => {
+  try {
+    const res  = await fetch('/api/tests/cases');
+    const data = await res.json();
+    const count = Array.isArray(data) ? data.length : 0;
+    document.getElementById('chip-text').textContent = count + ' test cases';
+  } catch {
+    document.getElementById('fab-chip').style.display = 'none';
+  }
+})();
+</script>
+
+<script>
+const TOKEN_KEY = 'schengen_admin_token';
+let token = localStorage.getItem(TOKEN_KEY);
+
+if (token) showPanel();
+
+document.getElementById('pw-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+async function doLogin() {
+  const pw = document.getElementById('pw-input').value;
+  const errEl = document.getElementById('login-err');
+  errEl.textContent = '';
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      token = data.token;
+      localStorage.setItem(TOKEN_KEY, token);
+      showPanel();
+    } else {
+      errEl.textContent = data.detail || 'Incorrect password.';
+    }
+  } catch {
+    errEl.textContent = 'Connection error.';
+  }
+}
+
+async function doLogout() {
+  await fetch('/api/admin/logout', { method: 'POST', headers: { 'X-Admin-Token': token } });
+  localStorage.removeItem(TOKEN_KEY);
+  token = null;
+  document.getElementById('admin-wrap').style.display = 'none';
+  document.getElementById('login-card').style.display = '';
+  document.getElementById('pw-input').value = '';
+}
+
+function showPanel() {
+  document.getElementById('login-card').style.display = 'none';
+  document.getElementById('admin-wrap').style.display = '';
+  loadDocs();
+  setupUpload();
+}
+
+function setupUpload() {
+  const zone  = document.getElementById('admin-zone');
+  const input = document.getElementById('admin-file-input');
+  input.addEventListener('change', e => uploadFiles(e.target.files));
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); uploadFiles(e.dataTransfer.files); });
+}
+
+async function uploadFiles(files) {
+  const statusEl = document.getElementById('admin-status');
+  for (const file of Array.from(files)) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+    statusEl.textContent = `Uploading ${file.name}…`;
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/upload', { method: 'POST', headers: { 'X-Admin-Token': token }, body: form });
+    const data = await res.json();
+    if (res.ok) {
+      statusEl.textContent = `✓ ${file.name} indexed successfully`;
+      setTimeout(() => { statusEl.textContent = ''; }, 3000);
+      await loadDocs();
+    } else if (res.status === 401) {
+      statusEl.textContent = 'Session expired — please log in again.';
+      doLogout();
+    } else {
+      statusEl.textContent = data.detail || 'Upload failed.';
+    }
+  }
+}
+
+async function loadDocs() {
+  const res  = await fetch('/api/documents');
+  const data = await res.json();
+  renderDocs(data.documents);
+}
+
+function renderDocs(docs) {
+  const el = document.getElementById('admin-doc-list');
+  if (!docs.length) {
+    el.innerHTML = '<p class="empty-docs">No documents uploaded yet. Add PDFs above to build the knowledge base.</p>';
+    return;
+  }
+  el.innerHTML = `<table class="doc-table">
+    <thead><tr><th>File name</th><th>Size</th><th>Pages</th><th></th></tr></thead>
+    <tbody>${docs.map(d => `
+      <tr>
+        <td><strong>${esc(d.name)}</strong></td>
+        <td><span class="doc-badge">${(d.chars / 1000).toFixed(1)}k chars</span></td>
+        <td>${d.pages} page${d.pages !== 1 ? 's' : ''}</td>
+        <td><button class="del-btn" onclick="deleteDoc('${esc(d.name)}')">Remove</button></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+async function deleteDoc(name) {
+  await fetch(`/api/documents/${encodeURIComponent(name)}`, { method: 'DELETE', headers: { 'X-Admin-Token': token } });
+  await loadDocs();
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+</script>
+</body>
+</html>

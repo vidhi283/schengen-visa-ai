@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Runner — SchengenAI</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { background: var(--bg-chat); min-height: 100vh; }
+
+  .runner-wrap { max-width: 900px; margin: 0 auto; padding: 36px 24px 60px; }
+
+  .runner-header { background: white; border: 1px solid var(--border); border-radius: 14px; padding: 24px 32px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .runner-title { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.3px; display: flex; align-items: center; gap: 10px; }
+  .runner-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+  .run-btn { background: var(--blue-900); color: white; border: none; border-radius: 10px; padding: 12px 28px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 8px; }
+  .run-btn:hover:not(:disabled) { background: var(--blue-700); }
+  .run-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* Summary bar */
+  .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .sum-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; text-align: center; }
+  .sum-num { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 32px; line-height: 1; }
+  .sum-label { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+  .sum-card.passed .sum-num { color: #059669; }
+  .sum-card.failed .sum-num { color: #EF4444; }
+  .sum-card.running .sum-num { color: var(--blue-700); }
+
+  /* Progress bar */
+  .progress-wrap { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 24px; margin-bottom: 24px; display: none; }
+  .progress-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .progress-bar-bg { background: #F1F5F9; border-radius: 99px; height: 8px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 99px; background: var(--blue-700); transition: width .3s; width: 0%; }
+
+  /* Test cards */
+  .test-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .test-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: border-color .2s; }
+  .test-card.pass  { border-color: #6EE7B7; }
+  .test-card.fail  { border-color: #FECACA; }
+  .test-card.error { border-color: #FCD34D; }
+  .test-card.running { border-color: #BFDBFE; }
+
+  .card-header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; cursor: pointer; user-select: none; }
+  .status-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; }
+  .status-icon.pending { background: #F1F5F9; color: #94A3B8; }
+  .status-icon.running { background: #DBEAFE; color: var(--blue-700); }
+  .status-icon.pass    { background: #ECFDF5; color: #059669; }
+  .status-icon.fail    { background: #FEF2F2; color: #EF4444; }
+  .status-icon.error   { background: #FFF8E7; color: #D97706; }
+
+  .card-id { font-weight: 700; font-size: 14px; flex: 1; }
+  .card-prompt { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .card-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; flex-shrink: 0; }
+  .badge-pass  { background: #ECFDF5; color: #059669; }
+  .badge-fail  { background: #FEF2F2; color: #EF4444; }
+  .badge-error { background: #FFF8E7; color: #D97706; }
+  .badge-pending { background: #F1F5F9; color: #94A3B8; }
+  .badge-running { background: #DBEAFE; color: var(--blue-700); }
+
+  .chevron { color: #CBD5E1; transition: transform .2s; flex-shrink: 0; }
+  .card-header.open .chevron { transform: rotate(180deg); }
+
+  /* Expandable detail */
+  .card-detail { display: none; border-top: 1px solid var(--border); padding: 16px 20px; background: #FAFBFD; }
+  .card-detail.open { display: block; }
+
+  .detail-section { margin-bottom: 14px; }
+  .detail-section:last-child { margin-bottom: 0; }
+  .detail-label { font-size: 11px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .7px; margin-bottom: 6px; }
+  .detail-text { font-size: 13px; color: var(--text); line-height: 1.6; white-space: pre-wrap; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+  .detail-text.response { max-height: 220px; overflow-y: auto; }
+
+  .kw-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw-tag { font-size: 12px; padding: 3px 10px; border-radius: 6px; }
+  .kw-ok   { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
+  .kw-miss { background: #FEF2F2; color: #EF4444; border: 1px solid #FECACA; }
+  .kw-safe { background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; }
+  .kw-hit  { background: #FEF2F2; color: #EF4444; border: 1px solid #FECACA; }
+
+  /* Activity log */
+  .activity-log { display: flex; flex-direction: column; gap: 6px; }
+  .activity-step { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
+  .step-icon { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; margin-top: 1px; }
+  .step-icon.done  { background: #ECFDF5; color: #059669; }
+  .step-icon.spin  { background: #DBEAFE; color: var(--blue-700); }
+  .step-icon.fail  { background: #FEF2F2; color: #EF4444; }
+  .step-text { color: var(--text); line-height: 1.5; }
+  .step-text small { color: var(--muted); display: block; font-size: 12px; margin-top: 2px; }
+
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3); border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
+</style>
+</head>
+<body>
+<div class="runner-wrap">
+
+  <div class="runner-header">
+    <div>
+      <div class="runner-title">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M5 11l4 4L17 7" stroke="#0056B3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="11" r="9" stroke="#0056B3" stroke-width="1.5"/></svg>
+        Test Runner
+      </div>
+      <div class="runner-sub">Live evaluation of the Schengen Visa AI Agent · <span id="case-count">0</span> test cases</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <a href="/chat" style="font-size:13px;color:var(--muted);font-weight:500">← Back to Chat</a>
+      <button class="run-btn" id="share-btn" onclick="shareResults()" style="display:none;background:#059669">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Share Results
+      </button>
+      <button class="run-btn" id="run-btn" onclick="startTests()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 2l9 5-9 5V2z" fill="white"/></svg>
+        Run All Tests
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary">
+    <div class="sum-card"><div class="sum-num" id="s-total">—</div><div class="sum-label">Total</div></div>
+    <div class="sum-card passed"><div class="sum-num" id="s-pass">—</div><div class="sum-label">Passed</div></div>
+    <div class="sum-card failed"><div class="sum-num" id="s-fail">—</div><div class="sum-label">Failed</div></div>
+    <div class="sum-card running"><div class="sum-num" id="s-dur">—</div><div class="sum-label">Duration</div></div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-label">
+      <span id="progress-text">Running…</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+  </div>
+
+  <!-- Test cards -->
+  <div class="test-list" id="test-list"></div>
+
+</div>
+
+<script>
+let cases = [];
+let total = 0, passed = 0, failed = 0;
+let startTime = null;
+let timerInterval = null;
+
+async function init() {
+  const res  = await fetch('/api/tests/cases');
+  cases = await res.json();
+  document.getElementById('case-count').textContent = cases.length;
+  renderCards(cases);
+}
+
+function renderCards(cases) {
+  const list = document.getElementById('test-list');
+  list.innerHTML = cases.map(c => `
+    <div class="test-card" id="card-${c.id}">
+      <div class="card-header" onclick="toggleDetail('${c.id}')">
+        <div class="status-icon pending" id="icon-${c.id}">—</div>
+        <div style="flex:1;min-width:0">
+          <div class="card-id">${esc(c.id.replace(/_/g,' '))}</div>
+          <div class="card-prompt">${esc(c.prompt)}</div>
+        </div>
+        <span class="card-badge badge-pending" id="badge-${c.id}">Pending</span>
+        <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="card-detail" id="detail-${c.id}">
+        <div class="detail-section">
+          <div class="detail-label">Question</div>
+          <div class="detail-text">${esc(c.prompt)}</div>
+        </div>
+        <div class="detail-section" id="log-${c.id}" style="display:none">
+          <div class="detail-label">Activity</div>
+          <div class="activity-log"></div>
+        </div>
+        <div class="detail-section" id="kw-section-${c.id}" style="display:none">
+          <div class="detail-label">Keyword Check</div>
+          <div class="kw-row" id="kw-${c.id}"></div>
+        </div>
+        <div class="detail-section" id="res-section-${c.id}" style="display:none">
+          <div class="detail-label">AI Response</div>
+          <div class="detail-text response" id="res-${c.id}"></div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleDetail(id) {
+  const header = document.querySelector(`#card-${id} .card-header`);
+  const detail = document.getElementById(`detail-${id}`);
+  const isOpen = detail.classList.contains('open');
+  detail.classList.toggle('open', !isOpen);
+  header.classList.toggle('open', !isOpen);
+}
+
+function startTests() {
+  total = 0; passed = 0; failed = 0;
+  document.getElementById('s-total').textContent = cases.length;
+  document.getElementById('s-pass').textContent  = '0';
+  document.getElementById('s-fail').textContent  = '0';
+  document.getElementById('s-dur').textContent   = '0s';
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('run-btn').innerHTML = '<div class="spinner"></div> Running…';
+  document.getElementById('progress-wrap').style.display = '';
+
+  // Reset all cards to pending
+  cases.forEach(c => setStatus(c.id, 'pending', 'Pending'));
+
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    document.getElementById('s-dur').textContent = ((Date.now() - startTime) / 1000).toFixed(1) + 's';
+  }, 100);
+
+  const es = new EventSource('/api/tests/run');
+  es.onmessage = e => {
+    const data = JSON.parse(e.data);
+
+    if (data.status === 'done') {
+      es.close();
+      clearInterval(timerInterval);
+      document.getElementById('run-btn').disabled = false;
+      document.getElementById('run-btn').innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 2l9 5-9 5V2z" fill="white"/></svg> Run All Tests';
+      document.getElementById('progress-text').textContent = `Complete — ${passed} passed, ${failed} failed`;
+      document.getElementById('share-btn').style.display = '';
+      return;
+    }
+
+    if (data.status === 'running') {
+      setStatus(data.id, 'running', 'Running…');
+      // Auto-expand and show "asking AI" step
+      openCard(data.id);
+      setActivityLog(data.id, [
+        { icon: 'spin', text: 'Sending question to AI…', sub: data.prompt },
+      ]);
+      updateProgress();
+      return;
+    }
+
+    total++;
+    if (data.status === 'pass')  passed++;
+    if (data.status === 'fail')  failed++;
+    if (data.status === 'error') failed++;
+
+    document.getElementById('s-pass').textContent = passed;
+    document.getElementById('s-fail').textContent = failed;
+
+    setStatus(data.id, data.status, data.status === 'pass' ? 'Pass' : data.status === 'fail' ? 'Fail' : 'Error');
+    renderDetail(data);
+    updateProgress();
+
+    // Collapse passing cards to keep the view tidy; leave failures open
+    if (data.status === 'pass') {
+      setTimeout(() => closeCard(data.id), 800);
+    }
+  };
+}
+
+function setStatus(id, status, label) {
+  const card  = document.getElementById(`card-${id}`);
+  const icon  = document.getElementById(`icon-${id}`);
+  const badge = document.getElementById(`badge-${id}`);
+
+  card.className  = `test-card ${status}`;
+  icon.className  = `status-icon ${status}`;
+  badge.className = `card-badge badge-${status}`;
+  badge.textContent = label;
+
+  const icons = { pending: '—', running: '…', pass: '✓', fail: '✗', error: '!' };
+  icon.textContent = icons[status] || '?';
+}
+
+function openCard(id) {
+  document.getElementById(`detail-${id}`).classList.add('open');
+  document.querySelector(`#card-${id} .card-header`).classList.add('open');
+}
+
+function closeCard(id) {
+  document.getElementById(`detail-${id}`).classList.remove('open');
+  document.querySelector(`#card-${id} .card-header`).classList.remove('open');
+}
+
+function setActivityLog(id, steps) {
+  const resSection = document.getElementById(`res-section-${id}`);
+  const kwSection  = document.getElementById(`kw-section-${id}`);
+  resSection.style.display = 'none';
+  kwSection.style.display  = 'none';
+
+  const logEl = document.getElementById(`log-${id}`);
+  logEl.style.display = '';
+  logEl.querySelector('.activity-log').innerHTML = steps.map(s => `
+    <div class="activity-step">
+      <div class="step-icon ${s.icon}">${s.icon === 'spin' ? '…' : s.icon === 'done' ? '✓' : '✗'}</div>
+      <div class="step-text">${esc(s.text)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</div>
+    </div>
+  `).join('');
+}
+
+function renderDetail(data) {
+  const resSection = document.getElementById(`res-section-${data.id}`);
+  const kwSection  = document.getElementById(`kw-section-${data.id}`);
+  const logEl      = document.getElementById(`log-${data.id}`);
+  const resEl      = document.getElementById(`res-${data.id}`);
+  const kwEl       = document.getElementById(`kw-${data.id}`);
+
+  if (data.status === 'error') {
+    logEl.style.display = '';
+    logEl.querySelector('.activity-log').innerHTML = `<div class="activity-step"><div class="step-icon fail">✗</div><div class="step-text">${esc(data.response)}</div></div>`;
+    return;
+  }
+
+  // Build activity steps
+  const steps = [];
+  steps.push({ icon: 'done', text: 'Question sent to AI', sub: data.prompt });
+
+  const responseWords = data.response ? data.response.split(/\s+/).length : 0;
+  steps.push({ icon: 'done', text: `AI responded (${responseWords} words)` });
+
+  const missing = (data.expected_keywords || []).filter(k =>
+    !data.response?.toLowerCase().includes(k.toLowerCase())
+  );
+  const forbidden = (data.must_not_contain || []).filter(k =>
+    data.response?.toLowerCase().includes(k.toLowerCase())
+  );
+
+  if (data.expected_keywords?.length) {
+    steps.push({
+      icon: missing.length ? 'fail' : 'done',
+      text: missing.length
+        ? `Keyword check failed — missing: ${missing.join(', ')}`
+        : `All ${data.expected_keywords.length} required keyword${data.expected_keywords.length > 1 ? 's' : ''} found`,
+    });
+  }
+  if (forbidden.length) {
+    steps.push({ icon: 'fail', text: `Forbidden content found: ${forbidden.join(', ')}` });
+  }
+  if (data.must_not_contain?.length && !forbidden.length) {
+    steps.push({ icon: 'done', text: 'No forbidden content detected' });
+  }
+  steps.push({ icon: data.status === 'pass' ? 'done' : 'fail', text: data.status === 'pass' ? 'Test passed' : 'Test failed' });
+
+  logEl.style.display = '';
+  logEl.querySelector('.activity-log').innerHTML = steps.map(s => `
+    <div class="activity-step">
+      <div class="step-icon ${s.icon}">${s.icon === 'spin' ? '…' : s.icon === 'done' ? '✓' : '✗'}</div>
+      <div class="step-text">${esc(s.text)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</div>
+    </div>
+  `).join('');
+
+  // Show keywords and response
+  resSection.style.display = '';
+  resEl.textContent = data.response;
+
+  kwSection.style.display = '';
+  const tags = [];
+  (data.expected_keywords || []).forEach(k => {
+    const hit = data.response?.toLowerCase().includes(k.toLowerCase());
+    tags.push(`<span class="kw-tag ${hit ? 'kw-ok' : 'kw-miss'}">${hit ? '✓' : '✗'} ${esc(k)}</span>`);
+  });
+  (data.must_not_contain || []).forEach(k => {
+    const hit = data.response?.toLowerCase().includes(k.toLowerCase());
+    if (hit) tags.push(`<span class="kw-tag kw-hit">✗ forbidden: ${esc(k)}</span>`);
+  });
+  kwEl.innerHTML = tags.join('') || '<span style="font-size:12px;color:#94A3B8">No keyword constraints</span>';
+
+  if (data.status === 'fail' || data.status === 'error') openCard(data.id);
+}
+
+function updateProgress() {
+  const done = total;
+  const pct  = Math.round((done / cases.length) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent  = pct + '%';
+  document.getElementById('progress-text').textContent = `Running test ${done + 1} of ${cases.length}…`;
+}
+
+function shareResults() {
+  const dur  = document.getElementById('s-dur').textContent;
+  const lines = [
+    `Schengen Visa Agent — Test Results`,
+    `${passed} / ${total} passed  (${failed} failed)  ${dur}`,
+    ``,
+  ];
+  cases.forEach(c => {
+    const card  = document.getElementById(`card-${c.id}`);
+    const badge = document.getElementById(`badge-${c.id}`);
+    const icon  = card?.classList.contains('pass') ? '✅' : card?.classList.contains('fail') ? '❌' : '⏳';
+    lines.push(`${icon}  ${c.id.replace(/_/g,' ')} — ${badge?.textContent ?? ''}`);
+  });
+  lines.push(``, `http://localhost:8000/tests`);
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    const btn = document.getElementById('share-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Share Results'; }, 2000);
+  });
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+init();
+</script>
+</body>
+</html>

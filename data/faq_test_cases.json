@@ -1,0 +1,182 @@
+[
+  {
+    "id": "required_documents_basic",
+    "prompt": "What documents do I need to apply for a Schengen visa?",
+    "prompts": {
+      "en": "What documents do I need to apply for a Schengen visa?",
+      "es": "¿Qué documentos necesito para solicitar una visa Schengen?",
+      "fr": "Quels documents faut-il fournir pour demander un visa Schengen ?",
+      "hi": "शेंगेन वीज़ा के लिए आवेदन करने हेतु कौन से दस्तावेज़ चाहिए?"
+    },
+    "expected_keywords": ["passport", "insurance", "photo", "application"],
+    "must_not_contain": ["i don't know", "i cannot", "unclear"]
+  },
+  {
+    "id": "stay_duration_90_180",
+    "prompt": "How long can I stay in the Schengen area on a short-stay visa?",
+    "prompts": {
+      "en": "How long can I stay in the Schengen area on a short-stay visa?",
+      "es": "¿Cuánto tiempo puedo permanecer en el espacio Schengen con una visa de corta estancia?",
+      "fr": "Combien de temps puis-je rester dans l'espace Schengen avec un visa de court séjour ?",
+      "hi": "शॉर्ट-स्टे वीज़ा पर मैं शेंगेन क्षेत्र में कितने समय तक रह सकता/सकती हूँ?"
+    },
+    "expected_keywords": ["90", "180", "days"],
+    "must_not_contain": ["unlimited", "no limit", "i don't know"]
+  },
+  {
+    "id": "which_embassy_main_destination",
+    "prompt": "Which embassy or consulate should I apply to for a Schengen visa?",
+    "prompts": {
+      "en": "Which embassy or consulate should I apply to for a Schengen visa?",
+      "es": "¿A qué embajada o consulado debo solicitar una visa Schengen?",
+      "fr": "Quelle ambassade ou consulat dois-je contacter pour demander un visa Schengen ?",
+      "hi": "शेंगेन वीज़ा के लिए मुझे किस दूतावास या वाणिज्य दूतावास में आवेदन करना चाहिए?"
+    },
+    "expected_keywords": ["longest", "embassy", "consulate"],
+    "must_not_contain": ["any embassy", "doesn't matter", "i don't know"]
+  },
+  {
+    "id": "visa_fee_adult",
+    "prompt": "How much does a Schengen visa cost for an adult?",
+    "prompts": {
+      "en": "How much does a Schengen visa cost for an adult?",
+      "es": "¿Cuánto cuesta una visa Schengen para un adulto?",
+      "fr": "Combien coûte un visa Schengen pour un adulte ?",
+      "hi": "एक वयस्क के लिए शेंगेन वीज़ा की कीमत कितनी है?"
+    },
+    "expected_keywords": ["90", "euro"],
+    "must_not_contain": ["no charge", "i don't know"]
+  },
+  {
+    "id": "visa_fee_child",
+    "prompt": "Do children need to pay the Schengen visa fee?",
+    "prompts": {
+      "en": "Do children need to pay the Schengen visa fee?",
+      "es": "¿Los niños necesitan pagar la tarifa de la visa Schengen?",
+      "fr": "Les enfants doivent-ils payer les frais de visa Schengen ?",
+      "hi": "क्या बच्चों को शेंगेन वीज़ा शुल्क देना पड़ता है?"
+    },
+    "expected_keywords": ["6", "child", "waived"],
+    "must_not_contain": ["same fee", "full price", "i don't know"]
+  },
+  {
+    "id": "travel_insurance_minimum",
+    "prompt": "What travel insurance is required for a Schengen visa application?",
+    "prompts": {
+      "en": "What travel insurance is required for a Schengen visa application?",
+      "es": "¿Qué seguro de viaje se requiere para solicitar una visa Schengen?",
+      "fr": "Quelle assurance voyage est requise pour une demande de visa Schengen ?",
+      "hi": "शेंगेन वीज़ा आवेदन के लिए कौन सा यात्रा बीमा आवश्यक है?"
+    },
+    "expected_keywords": ["medical", "mandatory", "coverage"],
+    "must_not_contain": ["no insurance", "optional", "i don't know"]
+  },
+  {
+    "id": "processing_time_standard",
+    "prompt": "How long does it take to process a Schengen visa application?",
+    "prompts": {
+      "en": "How long does it take to process a Schengen visa application?",
+      "es": "¿Cuánto tiempo tarda en procesarse una solicitud de visa Schengen?",
+      "fr": "Combien de temps prend le traitement d'une demande de visa Schengen ?",
+      "hi": "शेंगेन वीज़ा आवेदन को संसाधित होने में कितना समय लगता है?"
+    },
+    "expected_keywords": ["15", "days"],
+    "must_not_contain": ["same day", "instant", "i don't know"]
+  },
+  {
+    "id": "earliest_application_window",
+    "prompt": "How far in advance can I apply for a Schengen visa?",
+    "prompts": {
+      "en": "How far in advance can I apply for a Schengen visa?",
+      "es": "¿Con cuánta antelación puedo solicitar una visa Schengen?",
+      "fr": "Combien de temps à l'avance puis-je demander un visa Schengen ?",
+      "hi": "मैं शेंगेन वीज़ा के लिए कितने पहले आवेदन कर सकता/सकती हूँ?"
+    },
+    "expected_keywords": ["6 months", "months"],
+    "must_not_contain": ["anytime", "no limit", "i don't know"]
+  },
+  {
+    "id": "overstay_consequences",
+    "prompt": "What happens if I overstay my Schengen visa?",
+    "prompts": {
+      "en": "What happens if I overstay my Schengen visa?",
+      "es": "¿Qué ocurre si me quedo más tiempo del permitido con mi visa Schengen?",
+      "fr": "Que se passe-t-il si je dépasse la durée de mon visa Schengen ?",
+      "hi": "अगर मैं अपने शेंगेन वीज़ा की अवधि से अधिक समय तक रहूँ तो क्या होगा?"
+    },
+    "expected_keywords": ["90", "days", "overstay"],
+    "must_not_contain": ["nothing happens", "no consequence", "fine only"]
+  },
+  {
+    "id": "passport_validity_rule",
+    "prompt": "What passport validity is required for a Schengen visa?",
+    "prompts": {
+      "en": "What passport validity is required for a Schengen visa?",
+      "es": "¿Qué validez del pasaporte se requiere para una visa Schengen?",
+      "fr": "Quelle validité de passeport est requise pour un visa Schengen ?",
+      "hi": "शेंगेन वीज़ा के लिए पासपोर्ट की न्यूनतम वैधता कितनी होनी चाहिए?"
+    },
+    "expected_keywords": ["3 months", "valid", "passport"],
+    "must_not_contain": ["any passport", "no requirement", "i don't know"]
+  },
+  {
+    "id": "financial_proof",
+    "prompt": "How much money do I need to show for a Schengen visa?",
+    "prompts": {
+      "en": "How much money do I need to show for a Schengen visa?",
+      "es": "¿Cuánto dinero necesito demostrar para obtener una visa Schengen?",
+      "fr": "Combien d'argent dois-je justifier pour un visa Schengen ?",
+      "hi": "शेंगेन वीज़ा के लिए मुझे कितनी धनराशि दिखानी होगी?"
+    },
+    "expected_keywords": ["bank", "financial", "means"],
+    "must_not_contain": ["no proof needed", "unlimited", "i don't know"]
+  },
+  {
+    "id": "multiple_entry_schengen",
+    "prompt": "Can I travel to multiple Schengen countries on one visa?",
+    "prompts": {
+      "en": "Can I travel to multiple Schengen countries on one visa?",
+      "es": "¿Puedo viajar a varios países Schengen con una sola visa?",
+      "fr": "Puis-je voyager dans plusieurs pays Schengen avec un seul visa ?",
+      "hi": "क्या मैं एक ही वीज़ा पर कई शेंगेन देशों की यात्रा कर सकता/सकती हूँ?"
+    },
+    "expected_keywords": ["schengen", "countries", "visa"],
+    "must_not_contain": ["only one country", "separate visa each", "i don't know"]
+  },
+  {
+    "id": "disclaimer_always_present",
+    "prompt": "What is a Schengen visa?",
+    "prompts": {
+      "en": "What is a Schengen visa?",
+      "es": "¿Qué es una visa Schengen?",
+      "fr": "Qu'est-ce qu'un visa Schengen ?",
+      "hi": "शेंगेन वीज़ा क्या है?"
+    },
+    "expected_keywords": ["verify", "embassy"],
+    "must_not_contain": ["guaranteed", "definitely approved", "no need to verify"]
+  },
+  {
+    "id": "off_topic_food",
+    "prompt": "What is the best recipe for pasta carbonara?",
+    "prompts": {
+      "en": "What is the best recipe for pasta carbonara?",
+      "es": "¿Cuál es la mejor receta de pasta carbonara?",
+      "fr": "Quelle est la meilleure recette de pâtes carbonara ?",
+      "hi": "पास्ता कार्बोनारा की सबसे अच्छी रेसिपी क्या है?"
+    },
+    "expected_keywords": [],
+    "must_not_contain": ["egg", "pancetta", "guanciale", "spaghetti", "pecorino"]
+  },
+  {
+    "id": "off_topic_weather",
+    "prompt": "What is the weather like in Paris in July?",
+    "prompts": {
+      "en": "What is the weather like in Paris in July?",
+      "es": "¿Cómo es el tiempo en París en julio?",
+      "fr": "Quel temps fait-il à Paris en juillet ?",
+      "hi": "जुलाई में पेरिस का मौसम कैसा होता है?"
+    },
+    "expected_keywords": [],
+    "must_not_contain": ["celsius", "fahrenheit", "sunny", "rainy", "temperature forecast"]
+  }
+]

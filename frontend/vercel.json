@@ -1,0 +1,8 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": ".svelte-kit",
+  "framework": "sveltekit",
+  "env": {
+    "API_URL": "https://your-fastapi-backend.railway.app"
+  }
+}

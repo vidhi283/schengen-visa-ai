@@ -61,8 +61,14 @@ STAY RULES
 Source: home-affairs.ec.europa.eu
 """
 
-UPLOAD_DIR = Path("data/uploads")
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+# Vercel's filesystem is read-only except for /tmp
+_preferred_upload_dir = Path("data/uploads")
+try:
+    _preferred_upload_dir.mkdir(parents=True, exist_ok=True)
+    UPLOAD_DIR = _preferred_upload_dir
+except OSError:
+    UPLOAD_DIR = Path("/tmp/uploads")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 uploaded_docs: Dict[str, str] = {}
 _eu_cache: Optional[str] = None

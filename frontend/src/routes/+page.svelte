@@ -14,6 +14,24 @@
 		text: string;
 		citations: Citation[];
 		feedback?: 'up' | 'down';
+		showDocChecker?: boolean;
+	}
+
+	const DOC_CHECK_PATTERNS = [
+		/check.*doc/i, /doc.*check/i,
+		/verify.*doc/i, /doc.*verif/i,
+		/review.*doc/i, /doc.*review/i,
+		/check.*paper/i, /paper.*check/i,
+		/check.*file/i, /upload.*doc/i,
+		/missing.*doc/i, /doc.*missing/i,
+		/what.*doc/i, /which.*doc/i,
+		/documents? (i |do i |should i )?need/i,
+		/comprobar.*documento/i, /vérif.*document/i,
+		/दस्तावेज़/i,
+	];
+
+	function wantsDocCheck(text: string): boolean {
+		return DOC_CHECK_PATTERNS.some((p) => p.test(text));
 	}
 
 	const LANGUAGES = [
@@ -52,7 +70,13 @@
 			});
 			if (!res.ok) throw new Error(await res.text());
 			const { answer, citations } = await res.json();
-			messages.push({ id: uid(), role: 'assistant', text: answer, citations: citations ?? [] });
+			messages.push({
+				id: uid(),
+				role: 'assistant',
+				text: answer,
+				citations: citations ?? [],
+				showDocChecker: wantsDocCheck(q)
+			});
 		} catch (e: unknown) {
 			const msg = e instanceof Error ? e.message : String(e);
 			messages.push({ id: uid(), role: 'assistant', text: `Sorry, something went wrong: ${msg}`, citations: [] });
@@ -103,6 +127,15 @@
 			{/each}
 		</nav>
 
+		<a href="/review" class="doc-check-link">
+			<span class="doc-check-icon">📋</span>
+			<span>Check My Documents</span>
+		</a>
+
+		<div class="privacy-note">
+			🔒 <strong>Your documents are never stored.</strong> Files are read in memory on our server, used only to generate your checklist review, and immediately discarded. No passport details, financial data, or personal information is saved anywhere.
+		</div>
+
 	</aside>
 
 	<!-- Main chat -->
@@ -150,6 +183,16 @@
 								<span class="fb-thanks">{t.feedback_thanks}</span>
 							{/if}
 						</div>
+						{#if m.showDocChecker}
+							<a href="/review" class="doc-checker-card">
+								<span class="doc-checker-icon">📋</span>
+								<div class="doc-checker-text">
+									<strong>Check your documents</strong>
+									<span>Upload your PDFs — we'll verify them against the official checklist and flag any gaps.</span>
+								</div>
+								<span class="doc-checker-arrow">→</span>
+							</a>
+						{/if}
 					{/if}
 				</div>
 			{/each}
@@ -251,6 +294,34 @@
 	.chip:hover {
 		background: rgba(255, 255, 255, 0.18);
 	}
+	.doc-check-link {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 16px;
+		padding: 10px 12px;
+		background: rgba(255, 184, 0, 0.12);
+		border: 1px solid rgba(255, 184, 0, 0.35);
+		border-radius: 8px;
+		color: #FFB800;
+		text-decoration: none;
+		font-size: 0.85rem;
+		font-weight: 600;
+		transition: background 0.15s;
+	}
+	.doc-check-link:hover { background: rgba(255, 184, 0, 0.22); }
+	.doc-check-icon { font-size: 16px; }
+	.privacy-note {
+		margin-top: 12px;
+		padding: 10px 12px;
+		background: rgba(255, 255, 255, 0.06);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		border-radius: 8px;
+		font-size: 0.72rem;
+		line-height: 1.55;
+		color: rgba(255, 255, 255, 0.65);
+	}
+	.privacy-note strong { color: rgba(255, 255, 255, 0.85); }
 	.lang-select-wrap {
 		position: relative;
 	}
@@ -425,6 +496,32 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
+
+	/* Document checker prompt card */
+	.doc-checker-card {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-top: 10px;
+		padding: 12px 14px;
+		background: #F0F5FF;
+		border: 1px solid #BDD0FF;
+		border-radius: 10px;
+		text-decoration: none;
+		color: inherit;
+		transition: background 0.15s;
+	}
+	.doc-checker-card:hover { background: #E2ECFF; }
+	.doc-checker-icon { font-size: 22px; flex-shrink: 0; }
+	.doc-checker-text {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.doc-checker-text strong { font-size: 0.85rem; color: #003F8A; }
+	.doc-checker-text span { font-size: 0.78rem; color: #4A6FA8; line-height: 1.4; }
+	.doc-checker-arrow { color: #003F8A; font-size: 1rem; flex-shrink: 0; }
 
 	/* Typing */
 	.typing {

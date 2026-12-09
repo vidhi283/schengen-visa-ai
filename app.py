@@ -35,7 +35,7 @@ _RETRYABLE = (
 
 async def _llm_call(client: anthropic.Anthropic, **kwargs) -> anthropic.types.Message:
     """Call client.messages.create with timeout + bounded retry on transient errors."""
-    kwargs.setdefault("timeout", 30.0)
+    kwargs.setdefault("timeout", 60.0)
     last_exc: Exception = RuntimeError("unreachable")
 
     for attempt in range(_MAX_RETRIES):
@@ -45,6 +45,12 @@ async def _llm_call(client: anthropic.Anthropic, **kwargs) -> anthropic.types.Me
             last_exc = exc
             if attempt < _MAX_RETRIES - 1:
                 await asyncio.sleep(_RETRY_BACKOFF[attempt])
+        except anthropic.AuthenticationError as exc:
+            # Must be caught before APIStatusError (it is a subclass of it)
+            raise HTTPException(
+                status_code=500,
+                detail="Invalid ANTHROPIC_API_KEY. Check your environment variable.",
+            ) from exc
         except anthropic.APIStatusError as exc:
             # 529 = Anthropic overloaded; retry. All other 4xx/5xx → fail fast.
             if exc.status_code == 529 and attempt < _MAX_RETRIES - 1:
@@ -55,11 +61,6 @@ async def _llm_call(client: anthropic.Anthropic, **kwargs) -> anthropic.types.Me
                     status_code=502,
                     detail=f"AI service error ({exc.status_code}): {exc.message}",
                 ) from exc
-        except anthropic.AuthenticationError as exc:
-            raise HTTPException(
-                status_code=500,
-                detail="Invalid ANTHROPIC_API_KEY. Check your environment variable.",
-            ) from exc
 
     # All retries exhausted
     raise HTTPException(
@@ -495,18 +496,33 @@ async def review_documents(files: List[UploadFile] = File(...)):
     )
     raw_response = msg.content[0].text
 
-    # Parse JSON response; fall back gracefully if Claude wrapped it in fences
+    # Parse JSON response — multi-strategy fallback handles preamble text or fences
     review_text = raw_response
     file_mapping: List[Dict] = []
+
+    _parsed: Dict = {}
+    _s = raw_response.strip()
     try:
-        # Strip any ```json ... ``` fences
-        clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_response.strip(), flags=re.MULTILINE)
-        parsed = json.loads(clean)
-        review_text = parsed.get("review", raw_response)
-        file_mapping = parsed.get("file_mapping", [])
-    except Exception:
-        # If JSON parsing fails entirely, review_text stays as-is; ZIP will use original names
-        pass
+        # Strategy 1: direct parse
+        _parsed = json.loads(_s)
+    except json.JSONDecodeError:
+        # Strategy 2: strip markdown fences then parse
+        _clean = re.sub(r'^```(?:json)?\s*', '', _s, flags=re.MULTILINE)
+        _clean = re.sub(r'\s*```\s*$', '', _clean, flags=re.MULTILINE).strip()
+        try:
+            _parsed = json.loads(_clean)
+        except json.JSONDecodeError:
+            # Strategy 3: find the first {...} block (handles "Here is the JSON:" preambles)
+            _m = re.search(r'\{[\s\S]*\}', _s)
+            if _m:
+                try:
+                    _parsed = json.loads(_m.group())
+                except json.JSONDecodeError:
+                    pass
+
+    if _parsed and isinstance(_parsed, dict):
+        review_text = _parsed.get("review", raw_response)
+        file_mapping = _parsed.get("file_mapping", [])
 
     # Build ZIP in memory — no disk writes
     zip_buf = io.BytesIO()

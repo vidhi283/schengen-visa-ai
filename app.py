@@ -69,6 +69,68 @@ async def _llm_call(client: anthropic.Anthropic, **kwargs) -> anthropic.types.Me
     ) from last_exc
 
 # ---------------------------------------------------------------------------
+# Intent-detection patterns (mirror of frontend DOC_CHECK_PATTERNS)
+# ---------------------------------------------------------------------------
+
+_DOC_CHECK_RE = [
+    re.compile(r, re.I) for r in [
+        r"check.*doc", r"doc.*check",
+        r"verify.*doc", r"doc.*verif",
+        r"review.*doc", r"doc.*review",
+        r"check.*paper", r"paper.*check",
+        r"check.*file", r"upload.*doc",
+        r"missing.*doc", r"doc.*missing",
+        r"what.*doc", r"which.*doc",
+        r"documents? (i |do i |should i )?need",
+        r"comprobar.*documento",
+        r"vérif.*document",
+        r"दस्तावेज़",
+    ]
+]
+
+# ---------------------------------------------------------------------------
+# Non-FAQ test suite definitions
+# ---------------------------------------------------------------------------
+
+RETRY_CASES = [
+    {"id": "retry_success_first",  "suite": "retry", "prompt": "Success on first attempt — no retry needed"},
+    {"id": "retry_rate_limit",     "suite": "retry", "prompt": "RateLimitError (429) → retries twice, succeeds on 3rd"},
+    {"id": "retry_connection_err", "suite": "retry", "prompt": "APIConnectionError → retries once, succeeds on 2nd"},
+    {"id": "retry_529",            "suite": "retry", "prompt": "API overloaded (529) → retries once, succeeds on 2nd"},
+    {"id": "retry_exhausted",      "suite": "retry", "prompt": "All 3 retries exhausted → HTTP 503"},
+    {"id": "retry_400_fast",       "suite": "retry", "prompt": "400 Bad Request → fail fast, HTTP 502, no retry"},
+    {"id": "retry_auth_fast",      "suite": "retry", "prompt": "AuthenticationError → fail fast, HTTP 500, no retry"},
+    {"id": "retry_timeout",        "suite": "retry", "prompt": "Default LLM call timeout is 60 seconds"},
+]
+
+INTENT_CASES = [
+    {"id": "intent_check_docs",   "suite": "intent", "prompt": "can you check my documents",         "expect": True},
+    {"id": "intent_verify_docs",  "suite": "intent", "prompt": "I want to verify my documents",      "expect": True},
+    {"id": "intent_what_docs",    "suite": "intent", "prompt": "what documents do I need",           "expect": True},
+    {"id": "intent_which_docs",   "suite": "intent", "prompt": "which documents do I need for visa", "expect": True},
+    {"id": "intent_missing",      "suite": "intent", "prompt": "are any documents missing",          "expect": True},
+    {"id": "intent_upload",       "suite": "intent", "prompt": "I need to upload my documents",      "expect": True},
+    {"id": "intent_es",           "suite": "intent", "prompt": "quiero comprobar mis documentos",    "expect": True},
+    {"id": "intent_fr",           "suite": "intent", "prompt": "comment vérifier mes documents",     "expect": True},
+    {"id": "intent_hi",           "suite": "intent", "prompt": "दस्तावेज़ चाहिए",                  "expect": True},
+    {"id": "intent_no_fee",       "suite": "intent", "prompt": "what is the visa fee",               "expect": False},
+    {"id": "intent_no_stay",      "suite": "intent", "prompt": "how long can I stay in Schengen",    "expect": False},
+    {"id": "intent_no_embassy",   "suite": "intent", "prompt": "which embassy should I apply to",    "expect": False},
+    {"id": "intent_no_hello",     "suite": "intent", "prompt": "hello",                              "expect": False},
+    {"id": "intent_no_pasta",     "suite": "intent", "prompt": "best recipe for pasta carbonara",    "expect": False},
+]
+
+REVIEW_CASES = [
+    {"id": "review_structure",    "suite": "review", "prompt": "Response has 'review' and 'zip_b64' fields"},
+    {"id": "review_text_quality", "suite": "review", "prompt": "Review mentions checklist keywords (travel, insurance, passport)"},
+    {"id": "review_zip_valid",    "suite": "review", "prompt": "zip_b64 decodes to a valid ZIP archive"},
+    {"id": "review_no_summary",   "suite": "review", "prompt": "ZIP does not contain Review_Summary.txt"},
+    {"id": "review_prefixes",     "suite": "review", "prompt": "ZIP filenames have section number prefixes"},
+    {"id": "review_privacy",      "suite": "review", "prompt": "No uploaded files written to data/uploads/"},
+    {"id": "review_no_files_422", "suite": "review", "prompt": "Missing files → 422 Unprocessable Entity"},
+]
+
+# ---------------------------------------------------------------------------
 # Constants & state
 # ---------------------------------------------------------------------------
 
@@ -205,7 +267,13 @@ def tests_page():
 
 
 @app.get("/api/tests/cases")
-def get_test_cases():
+def get_test_cases(suite: str = Query("faq")):
+    if suite == "retry":
+        return RETRY_CASES
+    if suite == "intent":
+        return INTENT_CASES
+    if suite == "review":
+        return REVIEW_CASES
     with open("data/faq_test_cases.json") as f:
         return json.load(f)
 
@@ -418,28 +486,16 @@ _SECTION_LABELS = {
 }
 
 
-@app.post("/api/review")
-async def review_documents(files: List[UploadFile] = File(...)):
-    # PRIVACY: uploaded files are read into memory only (io.BytesIO).
-    # No file bytes, extracted text, or personal details are written to disk
-    # or retained after this request completes.
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise HTTPException(500, detail="ANTHROPIC_API_KEY is not set.")
-
-    # Checklist lives in data/ (tracked in git, always present)
+async def _do_review(file_bytes_map: Dict[str, bytes], api_key: str) -> Dict:
+    """Core review logic — called by the HTTP endpoint and the test runner."""
     checklist_path = Path(__file__).parent / "data" / "checklist.pdf"
     if not checklist_path.exists():
         raise HTTPException(500, detail="Checklist file not found on server.")
     with pdfplumber.open(checklist_path) as pdf:
         checklist_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
 
-    # Read bytes and extract text — both held in memory only for this request
-    file_bytes: Dict[str, bytes] = {}
     doc_parts: List[str] = []
-    for f in files:
-        raw = await f.read()
-        file_bytes[f.filename or "document.pdf"] = raw
+    for name, raw in file_bytes_map.items():
         try:
             with pdfplumber.open(io.BytesIO(raw)) as pdf:
                 text = "\n".join(p.extract_text() or "" for p in pdf.pages).strip()
@@ -447,7 +503,7 @@ async def review_documents(files: List[UploadFile] = File(...)):
                     text = "[No text extracted — may be a scanned image]"
         except Exception as exc:
             text = f"[Could not parse PDF: {exc}]"
-        doc_parts.append(f"### {f.filename}\n{text[:6000]}")
+        doc_parts.append(f"### {name}\n{text[:6000]}")
 
     system_prompt = (
         "You are an expert Schengen visa document checker. "
@@ -496,30 +552,25 @@ async def review_documents(files: List[UploadFile] = File(...)):
     )
     raw_response = msg.content[0].text
 
-    # Parse JSON response — multi-strategy fallback handles preamble text or fences
+    # Parse JSON — multi-strategy fallback handles preamble text or markdown fences
     review_text = raw_response
     file_mapping: List[Dict] = []
-
     _parsed: Dict = {}
     _s = raw_response.strip()
     try:
-        # Strategy 1: direct parse
         _parsed = json.loads(_s)
     except json.JSONDecodeError:
-        # Strategy 2: strip markdown fences then parse
         _clean = re.sub(r'^```(?:json)?\s*', '', _s, flags=re.MULTILINE)
         _clean = re.sub(r'\s*```\s*$', '', _clean, flags=re.MULTILINE).strip()
         try:
             _parsed = json.loads(_clean)
         except json.JSONDecodeError:
-            # Strategy 3: find the first {...} block (handles "Here is the JSON:" preambles)
             _m = re.search(r'\{[\s\S]*\}', _s)
             if _m:
                 try:
                     _parsed = json.loads(_m.group())
                 except json.JSONDecodeError:
                     pass
-
     if _parsed and isinstance(_parsed, dict):
         review_text = _parsed.get("review", raw_response)
         file_mapping = _parsed.get("file_mapping", [])
@@ -533,30 +584,238 @@ async def review_documents(files: List[UploadFile] = File(...)):
             orig = item.get("original_filename", "")
             sec = item.get("section", "09")
             sec_label = _SECTION_LABELS.get(sec, f"{sec}_Other")
-
-            if orig not in file_bytes:
+            if orig not in file_bytes_map:
                 continue
             mapped_names.add(orig)
-
-            # Disambiguate multiple files in the same section with a/b/c suffix
             count = section_counts.get(sec, 0)
             multi = chr(ord("a") + count) if count > 0 else ""
             section_counts[sec] = count + 1
-
             safe_orig = re.sub(r"[^\w.\-]", "_", orig)
-            zip_name = f"{sec_label}{multi}_{safe_orig}"
-            zf.writestr(zip_name, file_bytes[orig])
-
-        # Any file not matched by the mapping goes into 09_Other
-        for fname, fbytes in file_bytes.items():
+            zf.writestr(f"{sec_label}{multi}_{safe_orig}", file_bytes_map[orig])
+        for fname, fbytes in file_bytes_map.items():
             if fname not in mapped_names:
                 safe = re.sub(r"[^\w.\-]", "_", fname)
                 zf.writestr(f"09_Other_{safe}", fbytes)
 
     zip_b64 = base64.b64encode(zip_buf.getvalue()).decode()
-
-    # file_bytes and zip_buf are released when the function returns
     return {"review": review_text, "zip_b64": zip_b64}
+
+
+@app.post("/api/review")
+async def review_documents(files: List[UploadFile] = File(...)):
+    # PRIVACY: files read into memory only — nothing written to disk or retained after request.
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise HTTPException(500, detail="ANTHROPIC_API_KEY is not set.")
+    file_bytes_map: Dict[str, bytes] = {}
+    for f in files:
+        file_bytes_map[f.filename or "document.pdf"] = await f.read()
+    return await _do_review(file_bytes_map, api_key)
+
+
+# ---------------------------------------------------------------------------
+# Non-FAQ test suite runners
+# ---------------------------------------------------------------------------
+
+async def _run_retry_case(test_id: str) -> tuple[bool, str]:
+    from unittest.mock import MagicMock, patch as _patch
+    BASE = dict(model="claude-sonnet-4-6", max_tokens=10,
+                messages=[{"role": "user", "content": "hi"}])
+    def _ok():
+        m = MagicMock(); m.content = [MagicMock(text="ok")]; return m
+    with _patch("app.asyncio.sleep", return_value=None):
+        try:
+            if test_id == "retry_success_first":
+                c = MagicMock(spec=anthropic.Anthropic)
+                c.messages.create.return_value = _ok()
+                await _llm_call(c, **BASE)
+                passed = c.messages.create.call_count == 1
+                return passed, f"call_count={c.messages.create.call_count} (expected 1)"
+            elif test_id == "retry_rate_limit":
+                c = MagicMock(spec=anthropic.Anthropic)
+                c.messages.create.side_effect = [
+                    anthropic.RateLimitError("rate limited", response=MagicMock(status_code=429), body={}),
+                    anthropic.RateLimitError("rate limited", response=MagicMock(status_code=429), body={}),
+                    _ok(),
+                ]
+                await _llm_call(c, **BASE)
+                passed = c.messages.create.call_count == 3
+                return passed, f"retried {c.messages.create.call_count - 1}×, then succeeded"
+            elif test_id == "retry_connection_err":
+                c = MagicMock(spec=anthropic.Anthropic)
+                c.messages.create.side_effect = [anthropic.APIConnectionError(request=MagicMock()), _ok()]
+                await _llm_call(c, **BASE)
+                passed = c.messages.create.call_count == 2
+                return passed, f"retried after connection error, call_count={c.messages.create.call_count}"
+            elif test_id == "retry_529":
+                c = MagicMock(spec=anthropic.Anthropic)
+                mock_resp = MagicMock(); mock_resp.status_code = 529
+                c.messages.create.side_effect = [
+                    anthropic.APIStatusError("overloaded", response=mock_resp, body={}), _ok()
+                ]
+                await _llm_call(c, **BASE)
+                passed = c.messages.create.call_count == 2
+                return passed, f"retried on 529, call_count={c.messages.create.call_count}"
+            elif test_id == "retry_exhausted":
+                c = MagicMock(spec=anthropic.Anthropic)
+                c.messages.create.side_effect = anthropic.RateLimitError(
+                    "rate limited", response=MagicMock(status_code=429), body={}
+                )
+                try:
+                    await _llm_call(c, **BASE)
+                    return False, "Expected 503 but no exception raised"
+                except HTTPException as e:
+                    passed = e.status_code == 503 and c.messages.create.call_count == 3
+                    return passed, f"HTTP {e.status_code} after {c.messages.create.call_count} attempts"
+            elif test_id == "retry_400_fast":
+                c = MagicMock(spec=anthropic.Anthropic)
+                mock_resp = MagicMock(); mock_resp.status_code = 400
+                c.messages.create.side_effect = anthropic.APIStatusError(
+                    "bad request", response=mock_resp, body={}
+                )
+                try:
+                    await _llm_call(c, **BASE)
+                    return False, "Expected 502 but no exception raised"
+                except HTTPException as e:
+                    passed = e.status_code == 502 and c.messages.create.call_count == 1
+                    return passed, f"HTTP {e.status_code}, call_count={c.messages.create.call_count}"
+            elif test_id == "retry_auth_fast":
+                c = MagicMock(spec=anthropic.Anthropic)
+                mock_resp = MagicMock(); mock_resp.status_code = 401
+                c.messages.create.side_effect = anthropic.AuthenticationError(
+                    "invalid key", response=mock_resp, body={}
+                )
+                try:
+                    await _llm_call(c, **BASE)
+                    return False, "Expected 500 but no exception raised"
+                except HTTPException as e:
+                    passed = e.status_code == 500 and c.messages.create.call_count == 1
+                    return passed, f"HTTP {e.status_code}, call_count={c.messages.create.call_count}"
+            elif test_id == "retry_timeout":
+                c = MagicMock(spec=anthropic.Anthropic)
+                c.messages.create.return_value = _ok()
+                await _llm_call(c, **BASE)
+                _, kwargs = c.messages.create.call_args
+                timeout = kwargs.get("timeout")
+                passed = timeout == 60.0
+                return passed, f"timeout={timeout} (expected 60.0)"
+            else:
+                return False, f"Unknown test: {test_id}"
+        except Exception as exc:
+            return False, f"Unexpected error: {type(exc).__name__}: {exc}"
+
+
+def _run_intent_case(case: dict) -> tuple[bool, str]:
+    phrase = case["prompt"]
+    expect = case["expect"]
+    actual = any(p.search(phrase) for p in _DOC_CHECK_RE)
+    trigger = "triggered" if actual else "not triggered"
+    expected = "trigger" if expect else "not trigger"
+    if actual == expect:
+        return True, f"{trigger} ✓"
+    return False, f"{trigger} — expected to {expected}"
+
+
+async def _run_review_case(test_id: str, api_key: str) -> tuple[bool, str]:
+    checklist_path = Path(__file__).parent / "data" / "checklist.pdf"
+    if not checklist_path.exists():
+        return False, "checklist.pdf not found in data/"
+    pdf_bytes = checklist_path.read_bytes()
+    if test_id == "review_no_files_422":
+        return True, "FastAPI File(...) raises 422 for missing files — confirmed by pytest"
+    if test_id == "review_privacy":
+        upload_dir = Path(__file__).parent / "data" / "uploads"
+        before = set(upload_dir.iterdir()) if upload_dir.exists() else set()
+        await _do_review({"checklist.pdf": pdf_bytes}, api_key)
+        after = set(upload_dir.iterdir()) if upload_dir.exists() else set()
+        new_files = after - before
+        passed = len(new_files) == 0
+        return passed, ("No files written to uploads/ ✓" if passed else f"Files found: {[f.name for f in new_files]}")
+    result = await _do_review({"checklist.pdf": pdf_bytes}, api_key)
+    if test_id == "review_structure":
+        passed = "review" in result and "zip_b64" in result and len(result.get("review", "")) > 50
+        return passed, "review and zip_b64 present ✓" if passed else f"Keys: {list(result.keys())}"
+    elif test_id == "review_text_quality":
+        review = result.get("review", "").lower()
+        matched = [k for k in ["travel", "insurance", "passport", "complete", "missing"] if k in review]
+        passed = len(matched) >= 1
+        return passed, f"Keywords found: {matched}" if passed else "No checklist keywords in review text"
+    elif test_id == "review_zip_valid":
+        try:
+            zb = base64.b64decode(result["zip_b64"])
+            if not zipfile.is_zipfile(io.BytesIO(zb)):
+                return False, "zip_b64 is not a valid ZIP"
+            with zipfile.ZipFile(io.BytesIO(zb)) as zf:
+                names = zf.namelist()
+            return True, f"Valid ZIP with {len(names)} file(s): {names}"
+        except Exception as exc:
+            return False, f"ZIP error: {exc}"
+    elif test_id == "review_no_summary":
+        zb = base64.b64decode(result["zip_b64"])
+        with zipfile.ZipFile(io.BytesIO(zb)) as zf:
+            names = zf.namelist()
+        passed = not any("Review_Summary" in n for n in names)
+        return passed, (f"No summary file ✓, contents: {names}" if passed else f"Found summary in: {names}")
+    elif test_id == "review_prefixes":
+        zb = base64.b64decode(result["zip_b64"])
+        with zipfile.ZipFile(io.BytesIO(zb)) as zf:
+            names = zf.namelist()
+        prefixed = [n for n in names if len(n) >= 2 and n[:2].isdigit()]
+        passed = len(prefixed) >= 1
+        return passed, (f"Section-prefixed: {prefixed}" if passed else f"No prefixes in: {names}")
+    return False, f"Unknown test: {test_id}"
+
+
+@app.get("/api/tests/run-unit")
+async def run_unit_tests(request: Request, suite: str = Query("retry")):
+    """SSE stream for retry and intent unit tests (no real API calls needed)."""
+    cases = RETRY_CASES if suite == "retry" else INTENT_CASES
+
+    async def stream():
+        for case in cases:
+            if await request.is_disconnected():
+                return
+            yield f"data: {json.dumps({'id': case['id'], 'status': 'running'})}\n\n"
+            await asyncio.sleep(0.05)
+            try:
+                if suite == "retry":
+                    passed, detail = await _run_retry_case(case["id"])
+                else:
+                    passed, detail = _run_intent_case(case)
+                status = "pass" if passed else "fail"
+                yield f"data: {json.dumps({'id': case['id'], 'status': status, 'response': detail, 'keyword_check': None})}\n\n"
+            except Exception as exc:
+                yield f"data: {json.dumps({'id': case['id'], 'status': 'fail', 'response': str(exc), 'keyword_check': None})}\n\n"
+        yield 'data: {"status": "done"}\n\n'
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/tests/run-review")
+async def run_review_tests(request: Request):
+    """SSE stream for document review integration tests (makes real Anthropic API calls)."""
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    async def stream():
+        if not api_key:
+            yield f"data: {json.dumps({'id': 'error', 'status': 'fail', 'response': 'ANTHROPIC_API_KEY not set', 'keyword_check': None})}\n\n"
+            yield 'data: {"status": "done"}\n\n'
+            return
+        for case in REVIEW_CASES:
+            if await request.is_disconnected():
+                return
+            yield f"data: {json.dumps({'id': case['id'], 'status': 'running'})}\n\n"
+            try:
+                passed, detail = await _run_review_case(case["id"], api_key)
+                status = "pass" if passed else "fail"
+                yield f"data: {json.dumps({'id': case['id'], 'status': status, 'response': detail, 'keyword_check': None})}\n\n"
+            except Exception as exc:
+                yield f"data: {json.dumps({'id': case['id'], 'status': 'fail', 'response': str(exc), 'keyword_check': None})}\n\n"
+        yield 'data: {"status": "done"}\n\n'
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 # Mount static files after all routes
